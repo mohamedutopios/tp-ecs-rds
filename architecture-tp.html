@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture TP — ECS Express Mode + RDS MySQL</title>
+<style>
+  :root {
+    --bg: #f7f5ef;
+    --surface: #ffffff;
+    --text: #2c2c2a;
+    --text-muted: #5f5e5a;
+    --border: rgba(0, 0, 0, 0.12);
+
+    --gray-50:  #f1efe8;  --gray-600:  #5f5e5a;  --gray-800:  #444441;
+    --blue-50:  #e6f1fb;  --blue-600:  #185fa5;  --blue-800:  #0c447c;
+    --purple-50:#eeedfe;  --purple-600:#534ab7;  --purple-800:#3c3489;
+    --teal-50:  #e1f5ee;  --teal-600:  #0f6e56;  --teal-800:  #085041;
+    --amber-50: #faeeda;  --amber-600: #854f0b;  --amber-800: #633806;
+    --coral-50: #faece7;  --coral-600: #993c1d;  --coral-800: #712b13;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px;
+    line-height: 1.5;
+  }
+
+  .slide {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 40px 32px 32px;
+    width: 100%;
+    max-width: 800px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  }
+
+  header { margin-bottom: 24px; }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .diagram-wrapper {
+    margin: 8px 0 28px;
+  }
+
+  svg { display: block; width: 100%; height: auto; }
+
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px 24px;
+    padding: 20px 0 0;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .legend-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .legend-text strong {
+    color: var(--text);
+    font-weight: 500;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .footer-note {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+
+  /* SVG text styling */
+  .t  { font: 500 14px 'Inter', sans-serif; }
+  .ts { font: 400 12px 'Inter', sans-serif; }
+  .th { font: 500 14px 'Inter', sans-serif; }
+
+  @media (max-width: 600px) {
+    .slide { padding: 24px 16px; }
+    h1 { font-size: 18px; }
+    .legend { grid-template-columns: 1fr; }
+  }
+
+  @media print {
+    body { background: white; padding: 0; }
+    .slide { box-shadow: none; border: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="slide">
+
+  <header>
+    <h1>Architecture TP — API Node.js sur ECS Express Mode + RDS MySQL</h1>
+    <p class="subtitle">Containerisation, déploiement Fargate, base managée — flux de bout en bout</p>
+  </header>
+
+  <div class="diagram-wrapper">
+    <svg viewBox="0 0 680 620" role="img" aria-label="Architecture AWS du TP">
+      <title>Architecture du TP : API Node.js sur ECS Express Mode + RDS MySQL</title>
+      <desc>Schéma d'architecture AWS montrant le flux depuis Internet vers l'API conteneurisée sur ECS Fargate qui interroge une base MySQL sur RDS, le tout dans un VPC avec security groups dédiés.</desc>
+
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+
+      <!-- Client / Browser -->
+      <g>
+        <rect x="260" y="40" width="160" height="44" rx="8" fill="var(--gray-50)" stroke="var(--gray-600)" stroke-width="0.5"/>
+        <text class="th" x="340" y="58" text-anchor="middle" dominant-baseline="central" fill="var(--gray-800)">Client / Navigateur</text>
+        <text class="ts" x="340" y="74" text-anchor="middle" dominant-baseline="central" fill="var(--gray-600)">curl, Postman, browser</text>
+      </g>
+
+      <!-- Arrow to ECR area (top labels) -->
+      <line x1="340" y1="84" x2="340" y2="122" stroke="var(--text-muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <text class="ts" x="350" y="106" fill="var(--text-muted)">HTTPS</text>
+
+      <!-- ECR -->
+      <g>
+        <rect x="40" y="130" width="600" height="64" rx="8" fill="var(--coral-50)" stroke="var(--coral-600)" stroke-width="0.5"/>
+        <text class="th" x="340" y="152" text-anchor="middle" dominant-baseline="central" fill="var(--coral-800)">ECR — Elastic Container Registry</text>
+        <text class="ts" x="340" y="170" text-anchor="middle" dominant-baseline="central" fill="var(--coral-600)">Stocke l'image Docker library-api:latest (linux/amd64)</text>
+      </g>
+
+      <!-- VPC container -->
+      <g>
+        <rect x="40" y="224" width="600" height="370" rx="14" fill="var(--blue-50)" fill-opacity="0.4" stroke="var(--blue-600)" stroke-width="0.5"/>
+        <text class="th" x="60" y="246" dominant-baseline="central" fill="var(--blue-800)">VPC — 10.0.0.0/16</text>
+      </g>
+
+      <!-- ALB Express Mode -->
+      <g>
+        <rect x="80" y="266" width="240" height="80" rx="8" fill="var(--purple-50)" stroke="var(--purple-600)" stroke-width="0.5"/>
+        <text class="th" x="200" y="290" text-anchor="middle" dominant-baseline="central" fill="var(--purple-800)">ALB Express Mode</text>
+        <text class="ts" x="200" y="308" text-anchor="middle" dominant-baseline="central" fill="var(--purple-600)">HTTPS auto, certificat ACM</text>
+        <text class="ts" x="200" y="326" text-anchor="middle" dominant-baseline="central" fill="var(--purple-600)">Subnets publics, 2 AZ</text>
+      </g>
+
+      <!-- CloudWatch Logs -->
+      <g>
+        <rect x="380" y="266" width="240" height="80" rx="8" fill="var(--gray-50)" stroke="var(--gray-600)" stroke-width="0.5"/>
+        <text class="th" x="500" y="290" text-anchor="middle" dominant-baseline="central" fill="var(--gray-800)">CloudWatch Logs</text>
+        <text class="ts" x="500" y="308" text-anchor="middle" dominant-baseline="central" fill="var(--gray-600)">/aws/ecs/default/library-api-svc</text>
+        <text class="ts" x="500" y="326" text-anchor="middle" dominant-baseline="central" fill="var(--gray-600)">Logs applicatifs + events ECS</text>
+      </g>
+
+      <!-- Task Fargate -->
+      <g>
+        <rect x="80" y="386" width="240" height="120" rx="8" fill="var(--teal-50)" stroke="var(--teal-600)" stroke-width="0.5"/>
+        <text class="th" x="200" y="410" text-anchor="middle" dominant-baseline="central" fill="var(--teal-800)">Task Fargate</text>
+        <text class="ts" x="200" y="428" text-anchor="middle" dominant-baseline="central" fill="var(--teal-600)">Container Node.js + Express</text>
+        <text class="ts" x="200" y="446" text-anchor="middle" dominant-baseline="central" fill="var(--teal-600)">Port 3000, /health</text>
+        <text class="ts" x="200" y="468" text-anchor="middle" dominant-baseline="central" fill="var(--teal-600)">SG : sg-ecs-library</text>
+        <text class="ts" x="200" y="486" text-anchor="middle" dominant-baseline="central" fill="var(--teal-600)">Auto-scaling 1-2 tasks</text>
+      </g>
+
+      <!-- RDS MySQL -->
+      <g>
+        <rect x="380" y="386" width="240" height="120" rx="8" fill="var(--amber-50)" stroke="var(--amber-600)" stroke-width="0.5"/>
+        <text class="th" x="500" y="410" text-anchor="middle" dominant-baseline="central" fill="var(--amber-800)">RDS MySQL 8.0</text>
+        <text class="ts" x="500" y="428" text-anchor="middle" dominant-baseline="central" fill="var(--amber-600)">Instance db.t3.micro</text>
+        <text class="ts" x="500" y="446" text-anchor="middle" dominant-baseline="central" fill="var(--amber-600)">Port 3306, base library</text>
+        <text class="ts" x="500" y="464" text-anchor="middle" dominant-baseline="central" fill="var(--amber-600)">SG : sg-rds-tp</text>
+        <text class="ts" x="500" y="486" text-anchor="middle" dominant-baseline="central" fill="var(--amber-600)">Backups auto, gp3 20 GB</text>
+      </g>
+
+      <!-- Arrow ALB -> Task Fargate -->
+      <line x1="200" y1="346" x2="200" y2="382" stroke="var(--text-muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <text class="ts" x="212" y="368" fill="var(--text-muted)">HTTP 3000</text>
+
+      <!-- Arrow Task -> RDS -->
+      <line x1="320" y1="446" x2="376" y2="446" stroke="var(--text-muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <text class="ts" x="348" y="438" text-anchor="middle" fill="var(--text-muted)">MySQL</text>
+      <text class="ts" x="348" y="462" text-anchor="middle" fill="var(--text-muted)">3306</text>
+
+      <!-- Dashed arrow ECR -> Task (image pull) -->
+      <line x1="340" y1="194" x2="340" y2="262" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+      <text class="ts" x="354" y="230" fill="var(--text-muted)">pull image</text>
+
+      <!-- Dashed arrow Task -> CloudWatch -->
+      <line x1="320" y1="426" x2="380" y2="346" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+
+    </svg>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item">
+      <div class="legend-swatch" style="background: var(--purple-50); border: 1px solid var(--purple-600);"></div>
+      <div class="legend-text">
+        <strong>Couche d'entrée</strong>
+        Application Load Balancer créé automatiquement par Express Mode, gère HTTPS et load balancing.
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background: var(--teal-50); border: 1px solid var(--teal-600);"></div>
+      <div class="legend-text">
+        <strong>Couche applicative</strong>
+        Tasks Fargate exécutant le container Node.js depuis l'image ECR, scalables.
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background: var(--amber-50); border: 1px solid var(--amber-600);"></div>
+      <div class="legend-text">
+        <strong>Couche de données</strong>
+        Base MySQL managée par RDS, accessible uniquement depuis le SG des tasks ECS.
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background: var(--coral-50); border: 1px solid var(--coral-600);"></div>
+      <div class="legend-text">
+        <strong>Stockage d'image</strong>
+        ECR héberge l'image Docker, tirée par Fargate au démarrage et lors des redéploiements.
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background: var(--gray-50); border: 1px solid var(--gray-600);"></div>
+      <div class="legend-text">
+        <strong>Observabilité</strong>
+        CloudWatch Logs collecte les logs applicatifs et les events ECS pour le diagnostic.
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background: transparent; border: 1.5px dashed var(--text-muted);"></div>
+      <div class="legend-text">
+        <strong>Flux secondaires</strong>
+        Pointillés = flux non bloquants (image pull au démarrage, logs en fond).
+      </div>
+    </div>
+  </div>
+
+  <p class="footer-note">UTOPIOS · Formation Cloud AWS · M1/M2 Cybersécurité &amp; DevOps</p>
+
+</div>
+
+</body>
+</html>

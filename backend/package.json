@@ -1,0 +1,21 @@
+{
+  "name": "library-api",
+  "version": "1.0.0",
+  "description": "API REST de gestion de bibliothèque — TP ECS Express Mode + RDS MySQL",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "init-db": "node src/db/init.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "mysql2": "^3.11.3",
+    "dotenv": "^16.4.5",
+    "morgan": "^1.10.0",
+    "cors": "^2.8.5"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
